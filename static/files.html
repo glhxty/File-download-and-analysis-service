@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Файлы и расчёты</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <nav>
+    <a href="/">Скачивание</a>
+    <a href="/files" class="active">Файлы и расчёты</a>
+    <span class="spacer"></span>
+    <span class="cid" id="cid"></span>
+  </nav>
+
+  <div class="wrap">
+    <h1>Скачанные файлы</h1>
+    <p class="sub">Выберите файлы и нажмите «Произвести расчёты», чтобы посчитать частоту цифр.</p>
+
+    <div class="card">
+      <div class="toolbar">
+        <label class="muted">Сортировка:
+          <select id="order">
+            <option value="asc">время скачивания ↑</option>
+            <option value="desc">время скачивания ↓</option>
+          </select>
+        </label>
+        <label class="muted">На странице:
+          <select id="perPage">
+            <option>10</option>
+            <option selected>20</option>
+            <option>50</option>
+            <option>100</option>
+          </select>
+        </label>
+        <span class="spacer"></span>
+        <span class="muted" id="selInfo">Выбрано: 0</span>
+      </div>
+
+      <div class="toolbar">
+        <button class="ghost small" id="selPage">Выбрать всё на странице</button>
+        <button class="ghost small" id="selAll">Выбрать вообще все</button>
+        <button class="ghost small" id="selClear">Снять выбор</button>
+        <span class="spacer"></span>
+        <button id="calcBtn">Произвести расчёты</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th class="checkbox-cell"><input type="checkbox" id="pageCheck" title="Выбрать страницу"></th>
+            <th>Имя файла</th>
+            <th>Время скачивания (НСК)</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+
+      <div class="pagination" id="pagination"></div>
+    </div>
+
+    <div class="card" id="resultCard" style="display:none">
+      <h1 style="font-size:18px">Результаты расчётов</h1>
+      <div id="results"></div>
+    </div>
+  </div>
+
+  <script src="/static/common.js"></script>
+  <script>
+    const state = {
+      page: 1,
+      perPage: 20,
+      order: "asc",
+      total: 0,
+      selected: new Set(),   // явно выбранные имена
+      allMode: false,        // режим "вообще все": выбраны все файлы независимо от страницы
+    };
+
+    const rows = document.getElementById("rows");
+
+    function updateSelInfo() {
+      const info = document.getElementById("selInfo");
+      if (state.allMode) info.textContent = `Выбрано: все файлы (${state.total})`;
+      else info.textContent = `Выбрано: ${state.selected.size}`;
+    }
+
+    async function load() {
+      const data = await api(`/api/files?page=${state.page}&per_page=${state.perPage}&order=${state.order}`);
+      state.total = data.total;
+      rows.innerHTML = "";
+
+      if (data.items.length === 0) {
+        rows.appendChild(el("tr", {}, el("td", { colspan: "3", class: "muted", text: "Нет скачанных файлов. Перейдите на вкладку «Скачивание»." })));
+      }
+
+      for (const item of data.items) {
+        const checked = state.allMode || state.selected.has(item.name);
+        const cb = el("input", { type: "checkbox" });
+        cb.checked = checked;
+        cb.addEventListener("change", () => {
+          state.allMode = false; // клик по одной строке выключает режим "вообще все"
+          if (cb.checked) state.selected.add(item.name);
+          else state.selected.delete(item.name);
+          updateSelInfo();
+          syncPageCheck();
+        });
+        const tr = el("tr", {}, [
+          el("td", { class: "checkbox-cell" }, cb),
+          el("td", { class: "mono", text: item.name }),
+          el("td", { text: toNsk(item.downloaded_at) }),
+        ]);
+        rows.appendChild(tr);
+      }
+
+      renderPagination();
+      updateSelInfo();
+      syncPageCheck();
+    }
+
+    function currentPageNames() {
+      return [...rows.querySelectorAll("td.mono")].map(td => td.textContent);
+    }
+
+    function syncPageCheck() {
+      const names = currentPageNames();
+      const boxes = rows.querySelectorAll('input[type=checkbox]');
+      const all = names.length > 0 && [...boxes].every(b => b.checked);
+      document.getElementById("pageCheck").checked = all;
+    }
+
+    function renderPagination() {
+      const pages = Math.max(1, Math.ceil(state.total / state.perPage));
+      const pag = document.getElementById("pagination");
+      pag.innerHTML = "";
+      const mk = (label, page, disabled, active) => {
+        const b = el("button", { class: "small ghost", text: label });
+        if (active) b.style.background = "var(--accent)";
+        if (disabled) b.disabled = true;
+        else b.addEventListener("click", () => { state.page = page; load(); });
+        return b;
+      };
+      pag.appendChild(mk("«", 1, state.page === 1));
+      pag.appendChild(mk("‹", state.page - 1, state.page === 1));
+
+      const start = Math.max(1, state.page - 2);
+      const end = Math.min(pages, start + 4);
+      for (let p = start; p <= end; p++) pag.appendChild(mk(String(p), p, false, p === state.page));
+
+      pag.appendChild(mk("›", state.page + 1, state.page === pages));
+      pag.appendChild(mk("»", pages, state.page === pages));
+      pag.appendChild(el("span", { class: "muted", text: `  стр. ${state.page} из ${pages}, всего ${state.total}` }));
+    }
+
+    // управление выбором
+    document.getElementById("pageCheck").addEventListener("change", (e) => {
+      state.allMode = false;
+      for (const name of currentPageNames()) {
+        if (e.target.checked) state.selected.add(name);
+        else state.selected.delete(name);
+      }
+      load();
+    });
+    document.getElementById("selPage").addEventListener("click", () => {
+      state.allMode = false;
+      for (const name of currentPageNames()) state.selected.add(name);
+      load();
+    });
+    document.getElementById("selAll").addEventListener("click", () => {
+      state.allMode = true;
+      state.selected.clear();
+      load();
+    });
+    document.getElementById("selClear").addEventListener("click", () => {
+      state.allMode = false;
+      state.selected.clear();
+      load();
+    });
+
+    document.getElementById("order").addEventListener("change", (e) => { state.order = e.target.value; state.page = 1; load(); });
+    document.getElementById("perPage").addEventListener("change", (e) => { state.perPage = +e.target.value; state.page = 1; load(); });
+
+    // расчёты
+    document.getElementById("calcBtn").addEventListener("click", async () => {
+      let body;
+      if (state.allMode) body = { all: true };
+      else if (state.selected.size) body = { names: [...state.selected] };
+      else { alert("Выберите хотя бы один файл."); return; }
+
+      const btn = document.getElementById("calcBtn");
+      btn.disabled = true; btn.textContent = "Считаю…";
+      try {
+        const res = await api("/api/calculate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        renderResults(res);
+      } catch (e) {
+        alert("Ошибка расчёта: " + e.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Произвести расчёты";
+      }
+    });
+
+    // Столбчатая диаграмма частоты цифр.
+    function digitChart(digits, counts) {
+      const max = Math.max(...digits.map(d => counts[d]), 1);
+      const chart = el("div", { class: "chart" });
+      for (const d of digits) {
+        const n = counts[d];
+        const h = Math.round((n / max) * 100);
+        const col = el("div", { class: "chart-col" }, [
+          el("div", { class: "chart-val", text: n.toLocaleString("ru-RU") }),
+          el("div", { class: "chart-bar-wrap" },
+            el("div", { class: "chart-bar", style: `height:${h}%`, title: `цифра ${d}: ${n}` })),
+          el("div", { class: "chart-label", text: d }),
+        ]);
+        chart.appendChild(col);
+      }
+      return chart;
+    }
+
+    // Числовая таблица частоты цифр по каждому файлу.
+    function perFileTable(digits, perFile) {
+      const table = el("table", { class: "num-table" });
+      const head = el("tr", {}, [
+        el("th", { text: "Файл" }),
+        ...digits.map(d => el("th", { class: "num", text: d })),
+        el("th", { class: "num", text: "Длина" }),
+      ]);
+      table.appendChild(el("thead", {}, head));
+      const tbody = el("tbody");
+      for (const f of perFile) {
+        const tr = el("tr", {}, [
+          el("td", { class: "mono", text: f.name }),
+          ...digits.map(d => el("td", { class: "num", text: f.counts[d].toLocaleString("ru-RU") })),
+          el("td", { class: "num muted", text: String(f.length) }),
+        ]);
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      return el("div", { class: "num-table-wrap" }, table);
+    }
+
+    function renderResults(res) {
+      const card = document.getElementById("resultCard");
+      const box = document.getElementById("results");
+      box.innerHTML = "";
+      card.style.display = "block";
+
+      box.appendChild(el("div", { class: "notice", text:
+        `Обработано файлов: ${res.files_count}, всего цифр: ${res.grand_total.toLocaleString("ru-RU")}` }));
+
+      if (res.missing && res.missing.length) {
+        box.appendChild(el("div", { class: "notice error", text:
+          `Не найдено в базе: ${res.missing.length} файл(ов).` }));
+      }
+
+      // Общая статистика: диаграмма плюс числа под ней.
+      box.appendChild(el("h1", { style: "font-size:16px;margin-top:18px", text: "Общая статистика (все выбранные файлы)" }));
+      box.appendChild(digitChart(res.digits, res.total));
+      box.appendChild(totalNumbers(res.digits, res.total));
+
+      // Пофайловая статистика: только числа в таблице.
+      box.appendChild(el("h1", { style: "font-size:16px;margin-top:26px", text: "Статистика по файлам" }));
+      box.appendChild(perFileTable(res.digits, res.per_file));
+
+      card.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // Компактный ряд «цифра: количество» под общей диаграммой.
+    function totalNumbers(digits, total) {
+      const grid = el("div", { class: "num-row" });
+      for (const d of digits) {
+        grid.appendChild(el("div", { class: "num-chip" }, [
+          el("span", { class: "num-chip-d", text: d }),
+          el("span", { class: "num-chip-n", text: total[d].toLocaleString("ru-RU") }),
+        ]));
+      }
+      return grid;
+    }
+
+    load();
+  </script>
+</body>
+</html>

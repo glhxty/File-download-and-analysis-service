@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Скачивание данных</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <nav>
+    <a href="/" class="active">Скачивание</a>
+    <a href="/files">Файлы и расчёты</a>
+    <span class="spacer"></span>
+    <span class="cid" id="cid"></span>
+  </nav>
+
+  <div class="wrap">
+    <h1>Скачивание каталога</h1>
+    <p class="sub">Сервис порциями скачивает все файлы из внешнего API и сохраняет их локально.</p>
+
+    <div class="card">
+      <div class="toolbar">
+        <button id="startBtn">Скачать данные</button>
+        <span class="spacer"></span>
+        <span class="pill idle" id="statusPill">idle</span>
+      </div>
+
+      <div id="notice" class="notice" style="display:none"></div>
+
+      <div class="progress-bar"><div id="bar"></div></div>
+      <p class="hint" id="message">Нажмите «Скачать данные», чтобы начать.</p>
+
+      <div class="stat-grid">
+        <div class="stat">
+          <div class="label">Старт (Новосибирск)</div>
+          <div class="value" id="startedAt" style="font-size:16px">нет</div>
+        </div>
+        <div class="stat">
+          <div class="label">Получено названий</div>
+          <div class="value accent" id="namesSeen">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Скачано файлов</div>
+          <div class="value good" id="downloaded">0</div>
+        </div>
+        <div class="stat">
+          <div class="label">Всего в базе</div>
+          <div class="value" id="totalDb">0</div>
+        </div>
+      </div>
+
+      <p class="hint" id="batchInfo"></p>
+    </div>
+
+    <div class="card">
+      <p class="muted" style="margin:0">
+        Процесс идёт, пока ручка имён не вернёт пустой список. Это значит, что каталог скачан полностью.
+        Клиент сам выдерживает паузы и повторяет запросы при ошибках <span class="mono">429/403</span>
+        (учитывается заголовок <span class="mono">Retry-After</span>).
+        По завершении откройте вкладку <a href="/files">«Файлы и расчёты»</a>.
+      </p>
+    </div>
+  </div>
+
+  <script src="/static/common.js"></script>
+  <script>
+    const startBtn = document.getElementById("startBtn");
+    const bar = document.getElementById("bar");
+    let poll = null;
+
+    function render(p) {
+      document.getElementById("statusPill").className = "pill " + p.status;
+      document.getElementById("statusPill").textContent = p.status;
+      document.getElementById("startedAt").textContent = p.started_at_nsk || "нет";
+      document.getElementById("namesSeen").textContent = p.names_seen;
+      document.getElementById("downloaded").textContent = p.downloaded;
+      document.getElementById("totalDb").textContent = p.total_in_db;
+      document.getElementById("message").textContent = p.message || "";
+
+      const batch = document.getElementById("batchInfo");
+      if (p.status === "running" && p.batch_total) {
+        batch.textContent = `Текущая порция: скачано ${p.batch_done} из ${p.batch_total}.`;
+      } else if (p.status === "done") {
+        batch.textContent = `Завершено: ${p.finished_at_nsk || ""}`;
+      } else {
+        batch.textContent = "";
+      }
+
+      // Progress bar reflects overall names-seen vs downloaded.
+      const pct = p.names_seen ? Math.round((p.downloaded / p.names_seen) * 100) : (p.status === "done" ? 100 : 0);
+      bar.style.width = Math.min(pct, 100) + "%";
+
+      const notice = document.getElementById("notice");
+      if (p.status === "error" && p.error) {
+        notice.style.display = "block";
+        notice.className = "notice error";
+        notice.textContent = "Ошибка: " + p.error;
+      } else {
+        notice.style.display = "none";
+      }
+
+      const active = p.status === "running";
+      startBtn.disabled = active;
+      startBtn.textContent = active ? "Скачивание…" : "Скачать данные";
+      if (!active && poll) { clearInterval(poll); poll = null; }
+    }
+
+    async function tick() {
+      try { render(await api("/api/progress")); } catch (e) { /* ignore */ }
+    }
+
+    startBtn.addEventListener("click", async () => {
+      try {
+        const p = await api("/api/download/start", { method: "POST" });
+        render(p);
+        if (!poll) poll = setInterval(tick, 1000);
+      } catch (e) {
+        alert("Не удалось запустить: " + e.message);
+      }
+    });
+
+    // Reflect any in-flight run on load.
+    tick().then(() => {
+      api("/api/progress").then(p => { if (p.status === "running" && !poll) poll = setInterval(tick, 1000); });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+:root {
+  --bg: #0f1420;
+  --panel: #1a2130;
+  --panel-2: #222b3d;
+  --border: #2c3750;
+  --text: #e6ebf5;
+  --muted: #8b98b3;
+  --accent: #4f8cff;
+  --accent-2: #37d67a;
+  --danger: #ff5c72;
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+
+nav {
+  display: flex;
+  gap: 8px;
+  padding: 14px 24px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  align-items: center;
+}
+nav a {
+  color: var(--muted);
+  text-decoration: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+}
+nav a.active, nav a:hover { color: var(--text); background: var(--panel-2); }
+nav .spacer { flex: 1; }
+nav .cid { color: var(--muted); font-size: 12px; font-family: monospace; }
+
+.wrap { max-width: 1000px; margin: 0 auto; padding: 28px 24px 60px; }
+
+h1 { font-size: 22px; margin: 0 0 6px; }
+.sub { color: var(--muted); margin: 0 0 24px; }
+
+.card {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px;
+  margin-bottom: 20px;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 8px;
+  padding: 11px 20px;
+  cursor: pointer;
+}
+button:hover { filter: brightness(1.1); }
+button:disabled { opacity: .5; cursor: not-allowed; }
+button.ghost { background: var(--panel-2); border: 1px solid var(--border); }
+button.small { padding: 6px 12px; font-size: 13px; }
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+.stat {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.stat .label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.stat .value { font-size: 24px; font-weight: 700; margin-top: 4px; }
+.value.accent { color: var(--accent); }
+.value.good { color: var(--accent-2); }
+
+.progress-bar {
+  height: 12px;
+  background: var(--panel-2);
+  border-radius: 999px;
+  overflow: hidden;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+}
+.progress-bar > div {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  width: 0%;
+  transition: width .3s ease;
+}
+
+.pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.pill.idle { background: #2c3750; color: var(--muted); }
+.pill.running { background: #1e3a8a; color: #cfe0ff; }
+.pill.done { background: #14532d; color: #b7f7cf; }
+.pill.error { background: #7f1d2b; color: #ffd0d7; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 14px; }
+th { color: var(--muted); font-weight: 600; user-select: none; }
+tbody tr:hover { background: var(--panel-2); }
+td.mono, .mono { font-family: monospace; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 16px; }
+.toolbar .spacer { flex: 1; }
+.muted { color: var(--muted); }
+select, input[type=number] {
+  font: inherit; background: var(--panel-2); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+}
+
+.pagination { display: flex; gap: 6px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+
+/* Столбчатая диаграмма частоты цифр */
+.chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 240px;
+  margin-top: 16px;
+  padding: 10px 4px 0;
+}
+.chart-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; }
+.chart-val { font-family: monospace; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.chart-bar-wrap { flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.chart-bar {
+  width: 80%;
+  min-height: 2px;
+  background: linear-gradient(180deg, var(--accent), #2f6fe0);
+  border-radius: 6px 6px 0 0;
+  transition: height .4s ease;
+}
+.chart-label { margin-top: 8px; font-family: monospace; font-weight: 700; font-size: 15px; }
+
+/* Ряд чисел «цифра: количество» под общей диаграммой */
+.num-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.num-chip {
+  display: flex; align-items: baseline; gap: 6px;
+  background: var(--panel-2); border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px;
+}
+.num-chip-d { font-family: monospace; font-weight: 700; color: var(--accent); }
+.num-chip-n { font-family: monospace; }
+
+/* Числовая таблица по файлам */
+.num-table-wrap { overflow-x: auto; margin-top: 12px; }
+.num-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.num-table th, .num-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.num-table th.num, .num-table td.num { text-align: right; font-family: monospace; }
+.num-table th { color: var(--muted); position: sticky; top: 0; background: var(--panel); }
+.num-table tbody tr:hover { background: var(--panel-2); }
+
+.hint { font-size: 13px; color: var(--muted); margin-top: 10px; }
+.checkbox-cell { width: 34px; text-align: center; }
+.notice { padding: 10px 14px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 14px; }
+.notice.error { border-color: var(--danger); color: #ffd0d7; }

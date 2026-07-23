@@ -1,0 +1,12 @@
+# Конфиг для деплоя на Render (https://render.com).
+# После пуша в GitHub в панели Render: New -> Blueprint -> выбрать репозиторий.
+services:
+  - type: web
+    name: file-stats
+    runtime: python
+    plan: free
+    buildCommand: ""          # зависимостей нет, только стандартная библиотека
+    startCommand: python app.py
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12"
